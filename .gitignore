@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+
+# env
+.env
+.env.local
+.venv/
+
+# python
+__pycache__/
+*.pyc
+
+# node
+node_modules/
+.next/
+out/
+dist/
+
+# logs
+*.log
