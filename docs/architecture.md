@@ -86,7 +86,7 @@ The OpenAI API is responsible for:
 ## High-Level Flow
 
 ### Authentication Flow
-1. User signs up or logs in through Supabase Auth
+1. Approved users can log in with pre-created accounts
 2. Frontend stores session
 3. Frontend sends authenticated requests to the backend
 4. Backend verifies user identity before protected actions

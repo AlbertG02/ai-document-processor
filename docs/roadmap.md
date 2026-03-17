@@ -87,7 +87,7 @@ Create the MVP database schema and establish the foundation for auth, storage, a
 ## Phase 3 — Authentication
 
 ### Goal
-Allow users to sign up, log in, and access protected screens.
+approved users can log in in with pre-created acoounts
 
 ### Deliverables
 - Supabase auth integration in frontend
