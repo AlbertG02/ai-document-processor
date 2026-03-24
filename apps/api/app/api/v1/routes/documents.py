@@ -1,7 +1,9 @@
+import uuid
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel
 from datetime import datetime
 from supabase import create_client
+from storage3.exceptions import StorageApiError
 from app.core.config import settings
 from app.dependencies.auth import get_current_user
 
@@ -17,6 +19,8 @@ _ALLOWED_MIME_TYPES = frozenset({
     "image/gif",
 })
 
+_STORAGE_BUCKET = "documents"
+
 
 class DocumentSummary(BaseModel):
     id: str
@@ -25,10 +29,12 @@ class DocumentSummary(BaseModel):
     created_at: datetime
 
 
-class UploadValidationResponse(BaseModel):
+class UploadResponse(BaseModel):
+    document_id: str
     file_name: str
     mime_type: str
     file_size: int
+    storage_path: str
 
 
 @router.get("/documents", response_model=list[DocumentSummary])
@@ -47,7 +53,7 @@ def list_documents(current_user=Depends(get_current_user)):
     return response.data
 
 
-@router.post("/documents/upload", response_model=UploadValidationResponse)
+@router.post("/documents/upload", response_model=UploadResponse)
 async def upload_document(
     file: UploadFile = File(...),
     current_user=Depends(get_current_user),
@@ -63,8 +69,30 @@ async def upload_document(
 
     file_bytes = await file.read()
 
-    return UploadValidationResponse(
+    document_id = str(uuid.uuid4())
+    storage_path = f"{current_user.id}/{document_id}/{file.filename}"
+
+    try:
+        _supabase.storage.from_(_STORAGE_BUCKET).upload(
+            storage_path,
+            file_bytes,
+            {"content-type": file.content_type, "upsert": "false"},
+        )
+    except StorageApiError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Storage upload failed: {exc.message}",
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Storage upload failed: {exc}",
+        )
+
+    return UploadResponse(
+        document_id=document_id,
         file_name=file.filename,
         mime_type=file.content_type,
         file_size=len(file_bytes),
+        storage_path=storage_path,
     )
