@@ -30,11 +30,14 @@ class DocumentSummary(BaseModel):
 
 
 class UploadResponse(BaseModel):
-    document_id: str
+    id: str
     file_name: str
+    file_path: str
     mime_type: str
     file_size: int
-    storage_path: str
+    document_type: str
+    status: str
+    created_at: datetime
 
 
 @router.get("/documents", response_model=list[DocumentSummary])
@@ -89,10 +92,37 @@ async def upload_document(
             detail=f"Storage upload failed: {exc}",
         )
 
+    insert_response = (
+        _supabase.table("documents")
+        .insert(
+            {
+                "id": document_id,
+                "user_id": current_user.id,
+                "file_name": file.filename,
+                "file_path": storage_path,
+                "mime_type": file.content_type,
+                "file_size": len(file_bytes),
+                "document_type": "unknown",
+                "status": "uploaded",
+            }
+        )
+        .execute()
+    )
+
+    if not insert_response.data:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Document uploaded to storage but database insert returned no data",
+        )
+
+    row = insert_response.data[0]
     return UploadResponse(
-        document_id=document_id,
-        file_name=file.filename,
-        mime_type=file.content_type,
-        file_size=len(file_bytes),
-        storage_path=storage_path,
+        id=row["id"],
+        file_name=row["file_name"],
+        file_path=row["file_path"],
+        mime_type=row["mime_type"],
+        file_size=row["file_size"],
+        document_type=row["document_type"],
+        status=row["status"],
+        created_at=row["created_at"],
     )
