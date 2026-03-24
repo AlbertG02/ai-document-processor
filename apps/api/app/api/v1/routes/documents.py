@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel
 from datetime import datetime
 from supabase import create_client
@@ -9,12 +9,26 @@ router = APIRouter(tags=["documents"])
 
 _supabase = create_client(settings.supabase_url, settings.supabase_service_role_key)
 
+_ALLOWED_MIME_TYPES = frozenset({
+    "application/pdf",
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+})
+
 
 class DocumentSummary(BaseModel):
     id: str
     file_name: str
     status: str
     created_at: datetime
+
+
+class UploadValidationResponse(BaseModel):
+    file_name: str
+    mime_type: str
+    file_size: int
 
 
 @router.get("/documents", response_model=list[DocumentSummary])
@@ -31,3 +45,26 @@ def list_documents(current_user=Depends(get_current_user)):
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch documents")
 
     return response.data
+
+
+@router.post("/documents/upload", response_model=UploadValidationResponse)
+async def upload_document(
+    file: UploadFile = File(...),
+    current_user=Depends(get_current_user),
+):
+    if not file or not file.filename:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No file provided")
+
+    if file.content_type not in _ALLOWED_MIME_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported file type: {file.content_type}",
+        )
+
+    file_bytes = await file.read()
+
+    return UploadValidationResponse(
+        file_name=file.filename,
+        mime_type=file.content_type,
+        file_size=len(file_bytes),
+    )
