@@ -5,3 +5,5 @@ pydantic-settings
 httpx
 supabase
 openai
+pdfplumber
+openpyxl
